@@ -31,6 +31,7 @@ class ProductoFactory(ABC):
         precio_venta: float,
         descripcion: str = None,
         stock_inicial: int = 0,
+        rut_empresa: str = None,
         **overrides,
     ) -> Producto:
         config = {**self.defaults(), **overrides}
@@ -45,6 +46,7 @@ class ProductoFactory(ABC):
             umbral_bajo=config['umbral_bajo'],
             descripcion=descripcion,
             stock_inicial=stock_inicial,
+            rut_empresa=rut_empresa,
         )
 
     @property

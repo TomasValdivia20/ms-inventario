@@ -44,6 +44,7 @@ class Producto(models.Model):
 
     # Identificación 
     id     = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    rut_empresa = models.CharField(max_length=12, db_index=True, null=True, blank=True, default=None)
     sku    = models.CharField(
                 max_length=100,
                 unique=True,

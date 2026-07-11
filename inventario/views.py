@@ -32,10 +32,12 @@ class ProductoListCreateView(APIView):
     def get(self, request):
         bodega_id  = request.query_params.get('bodega_id')
         tipo_carga = request.query_params.get('tipo_carga')
+        rut_empresa = request.META.get('HTTP_X_TENANT_RUT')
         try:
             productos = self.service.listar_productos(
                 bodega_id=bodega_id,
-                tipo_carga=tipo_carga
+                tipo_carga=tipo_carga,
+                rut_empresa=rut_empresa,
             )
             return Response(ProductoSerializer(productos, many=True).data)
         except Exception as e:
@@ -48,6 +50,7 @@ class ProductoListCreateView(APIView):
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         data = serializer.validated_data
+        rut_empresa = request.META.get('HTTP_X_TENANT_RUT')
         try:
             producto = self.service.crear_producto(
                 sku=data['sku'],
@@ -60,6 +63,7 @@ class ProductoListCreateView(APIView):
                 stock_inicial=data.get('stock_inicial', 0),
                 umbral_critico=data.get('umbral_critico'),
                 umbral_bajo=data.get('umbral_bajo'),
+                rut_empresa=rut_empresa,
             )
             return Response(ProductoSerializer(producto).data, status=status.HTTP_201_CREATED)
         except ValueError as e:
@@ -79,8 +83,9 @@ class ProductoDetailView(APIView):
         self.service = InventarioService()
 
     def get(self, request, sku):
+        rut_empresa = request.META.get('HTTP_X_TENANT_RUT')
         try:
-            producto = self.service.obtener_producto(sku)
+            producto = self.service.obtener_producto(sku, rut_empresa=rut_empresa)
             return Response(ProductoSerializer(producto).data)
         except ValueError as e:
             return Response({'error': str(e)}, status=status.HTTP_404_NOT_FOUND)
@@ -149,8 +154,9 @@ class ConsultaStockView(APIView):
         self.service = InventarioService()
 
     def get(self, request, sku):
+        rut_empresa = request.META.get('HTTP_X_TENANT_RUT')
         try:
-            datos = self.service.consultar_stock_para_pedidos(sku)
+            datos = self.service.consultar_stock_para_pedidos(sku, rut_empresa=rut_empresa)
             return Response(StockConsultaSerializer(datos).data)
         except ValueError as e:
             return Response({'error': str(e)}, status=status.HTTP_404_NOT_FOUND)
@@ -165,7 +171,8 @@ class AlertasStockView(APIView):
         self.service = InventarioService()
 
     def get(self, request):
-        alertas = self.service.listar_alertas()
+        rut_empresa = request.META.get('HTTP_X_TENANT_RUT')
+        alertas = self.service.listar_alertas(rut_empresa=rut_empresa)
         return Response({
             'criticos': ProductoSerializer(alertas['criticos'], many=True).data,
             'bajos':    ProductoSerializer(alertas['bajos'],    many=True).data,
@@ -181,5 +188,6 @@ class MovimientoListView(APIView):
 
     def get(self, request):
         sku = request.query_params.get('sku')
-        movimientos = self.service.listar_movimientos(sku=sku)
+        rut_empresa = request.META.get('HTTP_X_TENANT_RUT')
+        movimientos = self.service.listar_movimientos(sku=sku, rut_empresa=rut_empresa)
         return Response(MovimientoStockSerializer(movimientos, many=True).data)

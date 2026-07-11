@@ -36,6 +36,7 @@ class InventarioService:
         stock_inicial: int = 0,
         umbral_critico: int = None,
         umbral_bajo: int = None,
+        rut_empresa: str = None,
     ) -> Producto:
         if self.producto_repo.sku_existe(sku):
             raise ValueError(f"Ya existe un producto con SKU '{sku}'.")
@@ -56,6 +57,7 @@ class InventarioService:
             precio_venta=precio_venta,
             descripcion=descripcion,
             stock_inicial=stock_inicial,
+            rut_empresa=rut_empresa,
             **overrides,
         )
 
@@ -171,22 +173,24 @@ class InventarioService:
 
     # Consultas
 
-    def obtener_producto(self, sku: str) -> Producto:
-        return self._obtener_o_error(sku)
+    def obtener_producto(self, sku: str, rut_empresa: str = None) -> Producto:
+        return self._obtener_o_error(sku, rut_empresa=rut_empresa)
 
     def listar_productos(
         self,
         bodega_id: str = None,
-        tipo_carga: str = None
+        tipo_carga: str = None,
+        rut_empresa: str = None,
     ) -> list:
         bodega_uuid = uuid.UUID(bodega_id) if bodega_id else None
         return self.producto_repo.listar_todos(
             bodega_id=bodega_uuid,
-            tipo_carga=tipo_carga
+            tipo_carga=tipo_carga,
+            rut_empresa=rut_empresa,
         )
 
-    def consultar_stock_para_pedidos(self, sku: str) -> dict:
-        producto = self._obtener_o_error(sku)
+    def consultar_stock_para_pedidos(self, sku: str, rut_empresa: str = None) -> dict:
+        producto = self._obtener_o_error(sku, rut_empresa=rut_empresa)
         return {
             'sku':        producto.sku,
             'nombre':     producto.nombre,
@@ -195,24 +199,23 @@ class InventarioService:
             'disponible': producto.stock_actual > 0,
         }
 
-    def listar_alertas(self) -> dict:
-
+    def listar_alertas(self, rut_empresa: str = None) -> dict:
         return {
-            'criticos': self.producto_repo.listar_criticos(),
-            'bajos':    self.producto_repo.listar_bajos(),
+            'criticos': self.producto_repo.listar_criticos(rut_empresa=rut_empresa),
+            'bajos':    self.producto_repo.listar_bajos(rut_empresa=rut_empresa),
         }
 
-    def listar_movimientos(self, sku: str = None) -> list:
+    def listar_movimientos(self, sku: str = None, rut_empresa: str = None) -> list:
         if sku:
-            return self.movimiento_repo.listar_por_producto(sku)
-        return self.movimiento_repo.listar_todos()
+            return self.movimiento_repo.listar_por_producto(sku, rut_empresa=rut_empresa)
+        return self.movimiento_repo.listar_todos(rut_empresa=rut_empresa)
 
 
     # Helpers privados
 
 
-    def _obtener_o_error(self, sku: str) -> Producto:
-        producto = self.producto_repo.obtener_por_sku(sku)
+    def _obtener_o_error(self, sku: str, rut_empresa: str = None) -> Producto:
+        producto = self.producto_repo.obtener_por_sku(sku, rut_empresa=rut_empresa)
         if not producto:
             raise ValueError(f"Producto con SKU '{sku}' no encontrado o inactivo.")
         return producto
