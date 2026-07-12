@@ -33,6 +33,7 @@ class ProductoListCreateView(APIView):
         bodega_id  = request.query_params.get('bodega_id')
         tipo_carga = request.query_params.get('tipo_carga')
         rut_empresa = request.META.get('HTTP_X_TENANT_RUT')
+        print(f"[DEBUG GET] HTTP_X_TENANT_RUT='{rut_empresa}'")
         try:
             productos = self.service.listar_productos(
                 bodega_id=bodega_id,
@@ -51,6 +52,7 @@ class ProductoListCreateView(APIView):
 
         data = serializer.validated_data
         rut_empresa = request.META.get('HTTP_X_TENANT_RUT')
+        print(f"[DEBUG POST] HTTP_X_TENANT_RUT='{rut_empresa}'")
         try:
             producto = self.service.crear_producto(
                 sku=data['sku'],
@@ -100,6 +102,7 @@ class ProductoDetailView(APIView):
         serializer = ActualizarProductoSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        rut_empresa = request.META.get('HTTP_X_TENANT_RUT')
         try:
             datos = {}
             for k, v in serializer.validated_data.items():
@@ -109,14 +112,15 @@ class ProductoDetailView(APIView):
                     datos[k] = str(v)
                 else:
                     datos[k] = v
-            producto = self.service.actualizar_producto(sku, datos)
+            producto = self.service.actualizar_producto(sku, datos, rut_empresa=rut_empresa)
             return Response(ProductoSerializer(producto).data)
         except ValueError as e:
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
     def delete(self, request, sku):
+        rut_empresa = request.META.get('HTTP_X_TENANT_RUT')
         try:
-            self.service.eliminar_producto(sku)
+            self.service.eliminar_producto(sku, rut_empresa=rut_empresa)
             return Response({'mensaje': f"Producto '{sku}' desactivado correctamente."})
         except ValueError as e:
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
@@ -136,11 +140,13 @@ class AgregarStockView(APIView):
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         data = serializer.validated_data
+        rut_empresa = request.META.get('HTTP_X_TENANT_RUT')
         try:
             producto = self.service.agregar_stock(
                 sku=sku,
                 cantidad=data['cantidad'],
                 notas=data.get('notas'),
+                rut_empresa=rut_empresa,
             )
             return Response(ProductoSerializer(producto).data)
         except ValueError as e:

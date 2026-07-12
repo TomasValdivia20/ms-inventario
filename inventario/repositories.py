@@ -68,11 +68,10 @@ class ProductoRepository:
 
 
     def obtener_por_sku(self, sku: str, rut_empresa: str = None) -> Optional[Producto]:
-        filtro = {'sku': sku, 'activo': True}
-        if rut_empresa:
-            filtro['rut_empresa'] = rut_empresa
+        if not rut_empresa:
+            return None
         try:
-            return Producto.objects.get(**filtro)
+            return Producto.objects.get(sku=sku, activo=True, rut_empresa=rut_empresa)
         except Producto.DoesNotExist:
             return None
 
@@ -83,9 +82,9 @@ class ProductoRepository:
             return None
 
     def listar_todos(self, bodega_id: uuid.UUID = None, tipo_carga: str = None, rut_empresa: str = None) -> List[Producto]:
-        qs = Producto.objects.filter(activo=True)
-        if rut_empresa:
-            qs = qs.filter(rut_empresa=rut_empresa)
+        if not rut_empresa:
+            return []
+        qs = Producto.objects.filter(activo=True, rut_empresa=rut_empresa)
         if bodega_id:
             qs = qs.filter(bodega_id=bodega_id)
         if tipo_carga:
@@ -93,25 +92,28 @@ class ProductoRepository:
         return list(qs)
 
     def listar_criticos(self, rut_empresa: str = None) -> List[Producto]:
+        if not rut_empresa:
+            return []
         from django.db.models import F
-        filtro = {'activo': True, 'stock_actual__lte': F('umbral_critico')}
-        if rut_empresa:
-            filtro['rut_empresa'] = rut_empresa
-        return list(Producto.objects.filter(**filtro))
+        return list(Producto.objects.filter(
+            activo=True, rut_empresa=rut_empresa, stock_actual__lte=F('umbral_critico')
+        ))
 
     def listar_bajos(self, rut_empresa: str = None) -> List[Producto]:
+        if not rut_empresa:
+            return []
         from django.db.models import F
-        filtro = {
-            'activo': True,
-            'stock_actual__gt': F('umbral_critico'),
-            'stock_actual__lte': F('umbral_bajo'),
-        }
-        if rut_empresa:
-            filtro['rut_empresa'] = rut_empresa
-        return list(Producto.objects.filter(**filtro))
+        return list(Producto.objects.filter(
+            activo=True,
+            rut_empresa=rut_empresa,
+            stock_actual__gt=F('umbral_critico'),
+            stock_actual__lte=F('umbral_bajo'),
+        ))
 
-    def sku_existe(self, sku: str) -> bool:
-        return Producto.objects.filter(sku=sku).exists()
+    def sku_existe(self, sku: str, rut_empresa: str = None) -> bool:
+        if not rut_empresa:
+            return False
+        return Producto.objects.filter(sku=sku, rut_empresa=rut_empresa).exists()
 
 
 class MovimientoRepository:
@@ -137,19 +139,17 @@ class MovimientoRepository:
         )
 
     def listar_por_producto(self, sku: str, rut_empresa: str = None) -> List[MovimientoStock]:
-        filtro = {'producto__sku': sku}
-        if rut_empresa:
-            filtro['producto__rut_empresa'] = rut_empresa
+        if not rut_empresa:
+            return []
         return list(
             MovimientoStock.objects
-            .filter(**filtro)
+            .filter(producto__sku=sku, producto__rut_empresa=rut_empresa)
             .select_related('producto')
         )
 
     def listar_todos(self, rut_empresa: str = None) -> List[MovimientoStock]:
-        filtro = {}
-        if rut_empresa:
-            filtro['producto__rut_empresa'] = rut_empresa
+        if not rut_empresa:
+            return []
         return list(
-            MovimientoStock.objects.filter(**filtro).select_related('producto')
+            MovimientoStock.objects.filter(producto__rut_empresa=rut_empresa).select_related('producto')
         )

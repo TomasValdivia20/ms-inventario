@@ -38,7 +38,7 @@ class InventarioService:
         umbral_bajo: int = None,
         rut_empresa: str = None,
     ) -> Producto:
-        if self.producto_repo.sku_existe(sku):
+        if self.producto_repo.sku_existe(sku, rut_empresa=rut_empresa):
             raise ValueError(f"Ya existe un producto con SKU '{sku}'.")
 
         bodega_uuid = uuid.UUID(bodega_id)
@@ -75,13 +75,13 @@ class InventarioService:
         logger.info(f"[InventarioService] Producto creado: SKU={sku}, Stock={stock_inicial}")
         return producto
 
-    def actualizar_producto(self, sku: str, datos: dict) -> Producto:
+    def actualizar_producto(self, sku: str, datos: dict, rut_empresa: str = None) -> Producto:
         """
         Actualización parcial (PATCH): solo los campos presentes en 'datos'.
         No permite actualizar el SKU (es el identificador de negocio inmutable).
         No permite actualizar el stock directamente (debe hacerse por agregar_stock).
         """
-        producto = self._obtener_o_error(sku)
+        producto = self._obtener_o_error(sku, rut_empresa=rut_empresa)
 
         # Proteger campos que no se pueden actualizar por esta vía
         datos.pop('sku', None)
@@ -93,8 +93,8 @@ class InventarioService:
 
         return self.producto_repo.actualizar(producto, datos)
 
-    def eliminar_producto(self, sku: str) -> None:
-        producto = self._obtener_o_error(sku)
+    def eliminar_producto(self, sku: str, rut_empresa: str = None) -> None:
+        producto = self._obtener_o_error(sku, rut_empresa=rut_empresa)
         if producto.stock_actual > 0:
             raise ValueError(
                 f"El producto '{sku}' tiene {producto.stock_actual} unidades en stock. "
@@ -113,11 +113,12 @@ class InventarioService:
         sku: str,
         cantidad: int,
         notas: str = None,
+        rut_empresa: str = None,
     ) -> Producto:
         if cantidad <= 0:
             raise ValueError("La cantidad a agregar debe ser un número positivo.")
 
-        producto      = self._obtener_o_error(sku)
+        producto      = self._obtener_o_error(sku, rut_empresa=rut_empresa)
         stock_antes   = producto.stock_actual
         stock_despues = stock_antes + cantidad
 
@@ -141,11 +142,12 @@ class InventarioService:
         cantidad: int,
         pedido_id: str = None,
         notas: str = None,
+        rut_empresa: str = None,
     ) -> Producto:
         if cantidad <= 0:
             raise ValueError("La cantidad a descontar debe ser un número positivo.")
 
-        producto = self._obtener_o_error(sku)
+        producto = self._obtener_o_error(sku, rut_empresa=rut_empresa)
 
         if producto.stock_actual < cantidad:
             raise ValueError(

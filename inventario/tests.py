@@ -18,6 +18,9 @@ from inventario.factories import (
 
 
 
+TEST_RUT = '76543210-9'
+
+
 # FIXTURES comunes
 
 
@@ -32,6 +35,7 @@ def datos_producto_base() -> dict:
         'stock_inicial':  20,
         'umbral_critico': 5,
         'umbral_bajo':    12,
+        'rut_empresa':    TEST_RUT,
     }
 
 
@@ -81,6 +85,7 @@ class TestProductoRepository(TestCase):
             precio_costo=1000.0, precio_venta=1500.0,
             umbral_critico=critico, umbral_bajo=bajo,
             stock_inicial=stock,
+            rut_empresa=TEST_RUT,
         )
 
     def test_crear_producto_persiste_en_bd(self):
@@ -91,12 +96,12 @@ class TestProductoRepository(TestCase):
 
     def test_obtener_por_sku_retorna_producto(self):
         self._crear(sku='SKU-REPO-2')
-        p = self.repo.obtener_por_sku('SKU-REPO-2')
+        p = self.repo.obtener_por_sku('SKU-REPO-2', rut_empresa=TEST_RUT)
         self.assertIsNotNone(p)
         self.assertEqual(p.sku, 'SKU-REPO-2')
 
     def test_obtener_por_sku_inexistente_retorna_none(self):
-        self.assertIsNone(self.repo.obtener_por_sku('SKU-NO-EXISTE'))
+        self.assertIsNone(self.repo.obtener_por_sku('SKU-NO-EXISTE', rut_empresa=TEST_RUT))
 
     def test_actualizar_stock_guarda_nuevo_valor(self):
         p = self._crear(sku='SKU-REPO-3', stock=10)
@@ -106,20 +111,20 @@ class TestProductoRepository(TestCase):
     def test_eliminar_hace_soft_delete(self):
         p = self._crear(sku='SKU-REPO-4', stock=0)
         self.repo.eliminar(p)
-        self.assertIsNone(self.repo.obtener_por_sku('SKU-REPO-4'))
+        self.assertIsNone(self.repo.obtener_por_sku('SKU-REPO-4', rut_empresa=TEST_RUT))
 
     def test_listar_criticos_filtra_correctamente(self):
         self._crear(sku='SKU-CRIT-1', stock=2, critico=5)   # stock(2) <= critico(5) → CRITICO
         self._crear(sku='SKU-CRIT-2', stock=10, critico=5)  # NORMAL
-        criticos = self.repo.listar_criticos()
+        criticos = self.repo.listar_criticos(rut_empresa=TEST_RUT)
         skus = [p.sku for p in criticos]
         self.assertIn('SKU-CRIT-1', skus)
         self.assertNotIn('SKU-CRIT-2', skus)
 
     def test_sku_existe_detecta_duplicados(self):
         self._crear(sku='SKU-DUP-1')
-        self.assertTrue(self.repo.sku_existe('SKU-DUP-1'))
-        self.assertFalse(self.repo.sku_existe('SKU-NO-EXISTE'))
+        self.assertTrue(self.repo.sku_existe('SKU-DUP-1', rut_empresa=TEST_RUT))
+        self.assertFalse(self.repo.sku_existe('SKU-NO-EXISTE', rut_empresa=TEST_RUT))
 
 
 
@@ -194,7 +199,7 @@ class TestInventarioService(TestCase):
         d = datos_producto_base()
         d['sku'] = 'SKU-MOV-TEST'
         self.service.crear_producto(**d)
-        movimientos = self.service.listar_movimientos(sku='SKU-MOV-TEST')
+        movimientos = self.service.listar_movimientos(sku='SKU-MOV-TEST', rut_empresa=TEST_RUT)
         self.assertEqual(len(movimientos), 1)
         self.assertEqual(movimientos[0].tipo, TipoMovimiento.ENTRADA)
 
@@ -206,29 +211,29 @@ class TestInventarioService(TestCase):
 
     def test_agregar_stock_aumenta_cantidad(self):
         self.service.crear_producto(**datos_producto_base())
-        p = self.service.agregar_stock('TEST-SKU-001', 10)
+        p = self.service.agregar_stock('TEST-SKU-001', 10, rut_empresa=TEST_RUT)
         self.assertEqual(p.stock_actual, 30)   # 20 inicial + 10
 
     def test_agregar_stock_negativo_lanza_error(self):
         self.service.crear_producto(**datos_producto_base())
         with self.assertRaises(ValueError):
-            self.service.agregar_stock('TEST-SKU-001', -5)
+            self.service.agregar_stock('TEST-SKU-001', -5, rut_empresa=TEST_RUT)
 
     def test_descontar_stock_reduce_cantidad(self):
         self.service.crear_producto(**datos_producto_base())
-        p = self.service.descontar_stock('TEST-SKU-001', 5)
+        p = self.service.descontar_stock('TEST-SKU-001', 5, rut_empresa=TEST_RUT)
         self.assertEqual(p.stock_actual, 15)   # 20 - 5
 
     def test_descontar_mas_de_lo_disponible_lanza_error(self):
         self.service.crear_producto(**datos_producto_base())
         with self.assertRaises(ValueError) as ctx:
-            self.service.descontar_stock('TEST-SKU-001', 999)
+            self.service.descontar_stock('TEST-SKU-001', 999, rut_empresa=TEST_RUT)
         self.assertIn('insuficiente', str(ctx.exception).lower())
 
     def test_eliminar_producto_con_stock_lanza_error(self):
         self.service.crear_producto(**datos_producto_base())
         with self.assertRaises(ValueError) as ctx:
-            self.service.eliminar_producto('TEST-SKU-001')
+            self.service.eliminar_producto('TEST-SKU-001', rut_empresa=TEST_RUT)
         self.assertIn('stock', str(ctx.exception).lower())
 
     def test_eliminar_producto_sin_stock_es_exitoso(self):
@@ -236,15 +241,15 @@ class TestInventarioService(TestCase):
         d['sku'] = 'SKU-ELIMINAR'
         d['stock_inicial'] = 0
         self.service.crear_producto(**d)
-        self.service.eliminar_producto('SKU-ELIMINAR')
+        self.service.eliminar_producto('SKU-ELIMINAR', rut_empresa=TEST_RUT)
         with self.assertRaises(ValueError):
-            self.service.obtener_producto('SKU-ELIMINAR')
+            self.service.obtener_producto('SKU-ELIMINAR', rut_empresa=TEST_RUT)
 
 
 
     def test_consulta_stock_retorna_formato_correcto_para_pedidos(self):
         self.service.crear_producto(**datos_producto_base())
-        resultado = self.service.consultar_stock_para_pedidos('TEST-SKU-001')
+        resultado = self.service.consultar_stock_para_pedidos('TEST-SKU-001', rut_empresa=TEST_RUT)
         self.assertIn('sku',        resultado)
         self.assertIn('nombre',     resultado)
         self.assertIn('cantidad',   resultado)
@@ -258,7 +263,7 @@ class TestInventarioService(TestCase):
         d['sku']           = 'SKU-EMPTY'
         d['stock_inicial'] = 0
         self.service.crear_producto(**d)
-        resultado = self.service.consultar_stock_para_pedidos('SKU-EMPTY')
+        resultado = self.service.consultar_stock_para_pedidos('SKU-EMPTY', rut_empresa=TEST_RUT)
         self.assertFalse(resultado['disponible'])
         self.assertEqual(resultado['estado'], 'Critico')
 
@@ -275,7 +280,7 @@ class TestInventarioService(TestCase):
         d2['stock_inicial'] = 20  # Normal
         self.service.crear_producto(**d2)
 
-        alertas = self.service.listar_alertas()
+        alertas = self.service.listar_alertas(rut_empresa=TEST_RUT)
         skus_criticos = [p.sku for p in alertas['criticos']]
         self.assertIn('SKU-ALR-1', skus_criticos)
         self.assertNotIn('SKU-ALR-2', skus_criticos)
@@ -284,8 +289,8 @@ class TestInventarioService(TestCase):
         d = datos_producto_base()
         d['sku'] = 'SKU-HIST'
         self.service.crear_producto(**d)          # 1 movimiento (entrada inicial)
-        self.service.agregar_stock('SKU-HIST', 5) # 2do movimiento
-        self.service.descontar_stock('SKU-HIST', 3) # 3er movimiento
+        self.service.agregar_stock('SKU-HIST', 5, rut_empresa=TEST_RUT) # 2do movimiento
+        self.service.descontar_stock('SKU-HIST', 3, rut_empresa=TEST_RUT) # 3er movimiento
 
-        movimientos = self.service.listar_movimientos(sku='SKU-HIST')
+        movimientos = self.service.listar_movimientos(sku='SKU-HIST', rut_empresa=TEST_RUT)
         self.assertEqual(len(movimientos), 3)

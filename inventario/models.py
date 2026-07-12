@@ -47,8 +47,7 @@ class Producto(models.Model):
     rut_empresa = models.CharField(max_length=12, db_index=True, null=True, blank=True, default=None)
     sku    = models.CharField(
                 max_length=100,
-                unique=True,
-                help_text="Identificador único del producto. "
+                help_text="Identificador único del producto por empresa. "
                 "MS-Pedidos lo usa para consultar stock vía HTTP.")
     nombre = models.CharField(max_length=300)
     descripcion = models.TextField(blank=True, null=True)
@@ -95,6 +94,12 @@ class Producto(models.Model):
     class Meta:
         db_table = 'producto'
         ordering = ['nombre']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['sku', 'rut_empresa'],
+                name='unique_sku_per_tenant'
+            ),
+        ]
 
     def __str__(self):
         return f"[{self.sku}] {self.nombre} | Stock: {self.stock_actual} | {self.estado}"
